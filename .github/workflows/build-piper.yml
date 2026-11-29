@@ -7,8 +7,6 @@ on:
         description: Subtitle Edit ref for the Windows upgrade integration test
         required: true
         default: main
-  push:
-    branches: [piper-1.8.0-build]
 
 permissions:
   contents: read
@@ -45,7 +43,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: SubtitleEdit/subtitleedit
-          ref: ${{ inputs.subtitle_edit_ref || 'piper-1.8.0-engine' }}
+          ref: ${{ inputs.subtitle_edit_ref }}
           path: subtitleedit
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
