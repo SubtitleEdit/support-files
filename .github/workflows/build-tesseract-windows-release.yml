@@ -36,19 +36,19 @@ on:
       tesseract_ref:
         description: 'tesseract-ocr/tesseract git ref to build (a release tag)'
         required: true
-        default: '5.5.4'
+        default: '5.5.5'
       release_tag:
         description: 'Tag for the resulting support-files release'
         required: true
-        default: 'tesseract554'
+        default: 'tesseract555'
       zip_name:
         description: 'File name of the zip (SubtitleEdit pins this in TesseractDownloadService.WindowsUrl)'
         required: true
-        default: 'Tesseract554.zip'
+        default: 'Tesseract555.zip'
       previous_zip_url:
         description: 'Previous support-files zip to take tessdata/osd.traineddata from'
         required: true
-        default: 'https://github.com/SubtitleEdit/support-files/releases/download/tesseract553/Tesseract553.zip'
+        default: 'https://github.com/SubtitleEdit/support-files/releases/download/tesseract554/Tesseract554.zip'
       create_release:
         description: 'Publish the zip as a support-files release'
         type: boolean
@@ -59,11 +59,11 @@ on:
       - '.github/workflows/build-tesseract-windows-release.yml'
 
 env:
-  TESSERACT_REF: ${{ inputs.tesseract_ref || '5.5.4' }}
-  RELEASE_TAG: ${{ inputs.release_tag || 'tesseract554' }}
-  ZIP_NAME: ${{ inputs.zip_name || 'Tesseract554.zip' }}
-  PREVIOUS_ZIP_URL: ${{ inputs.previous_zip_url || 'https://github.com/SubtitleEdit/support-files/releases/download/tesseract553/Tesseract553.zip' }}
-  # SHA-256 of tessdata/osd.traineddata inside Tesseract553.zip.
+  TESSERACT_REF: ${{ inputs.tesseract_ref || '5.5.5' }}
+  RELEASE_TAG: ${{ inputs.release_tag || 'tesseract555' }}
+  ZIP_NAME: ${{ inputs.zip_name || 'Tesseract555.zip' }}
+  PREVIOUS_ZIP_URL: ${{ inputs.previous_zip_url || 'https://github.com/SubtitleEdit/support-files/releases/download/tesseract554/Tesseract554.zip' }}
+  # SHA-256 of tessdata/osd.traineddata inside the previous zip (unchanged since Tesseract553.zip).
   OSD_SHA256: '9cf5d576fcc47564f11265841e5ca839001e7e6f38ff7f7aacf46d15a96b00ff'
 
 permissions:
@@ -120,7 +120,7 @@ jobs:
               'winmm.dll', 'version.dll', 'userenv.dll', 'dnsapi.dll', 'rpcrt4.dll',
               'setupapi.dll', 'cfgmgr32.dll', 'dbghelp.dll', 'imm32.dll', 'usp10.dll',
               'msimg32.dll', 'dwrite.dll', 'd2d1.dll', 'winhttp.dll', 'wininet.dll',
-              'psapi.dll', 'powrprof.dll', 'mswsock.dll',
+              'psapi.dll', 'powrprof.dll', 'mswsock.dll', 'xmllite.dll',
           }
           def imports(path):
               pe = pefile.PE(path, fast_load=True)
