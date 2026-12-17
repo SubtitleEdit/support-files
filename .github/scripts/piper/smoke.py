@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -21,7 +22,7 @@ def synthesize(executable, folder, model, text):
         cwd=folder,
         input=text.encode("utf-8"),
         capture_output=True,
-        timeout=90,
+        timeout=300,  # First pinyin synthesis downloads the G2PW model.
     )
 
 
@@ -40,6 +41,7 @@ def verify_audio(executable, folder, model, text):
 
 def main():
     archive = Path(sys.argv[1]).resolve()
+    print(f"{archive.name}: {archive.stat().st_size:,} bytes", flush=True)
     install = Path("smoke test é").resolve()
     folder = install / "piper"
     folder.mkdir(parents=True)
@@ -74,6 +76,13 @@ def main():
     for suffix in ("", ".json"):
         urllib.request.urlretrieve(f"{VOICES}/en/en_US/lessac/medium/{english}{suffix}", folder / (english + suffix))
     verify_audio(executable, folder, english, "This is a test.")
+
+    chinese = "zh_CN-chaowen-medium.onnx"
+    for suffix in ("", ".json"):
+        urllib.request.urlretrieve(f"{VOICES}/zh/zh_CN/chaowen/medium/{chinese}{suffix}", folder / (chinese + suffix))
+    chinese_config = (folder / (chinese + ".json")).read_text(encoding="utf-8")
+    assert json.loads(chinese_config)["phoneme_type"] == "pinyin"
+    verify_audio(executable, folder, chinese, "今天是12月，银行开门了。")
 
 
 if __name__ == "__main__":

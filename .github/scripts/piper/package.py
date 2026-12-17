@@ -15,6 +15,10 @@ def main():
         [
             sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir",
             "--name", "piper", "--collect-all", "piper",
+            # Piper locates g2pw via find_spec and loads the lookup tables at runtime.
+            "--hidden-import", "g2pw", "--collect-data", "g2pw",
+            "--collect-data", "unicode_rbnf",
+            "--hidden-import", "transformers.models.bert.tokenization_bert",
             "--copy-metadata", "piper-tts", str(Path(__file__).with_name("cli.py")),
         ],
         check=True,
