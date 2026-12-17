@@ -33,7 +33,7 @@ jobs:
           python-version: '3.12'
           architecture: ${{ matrix.arch }}
       - name: Install build dependencies
-        run: python -m pip install "piper-tts[zh]==1.8.0" transformers==4.57.6 onnxruntime==1.22.0 pyinstaller==6.18.0
+        run: python -m pip install "piper-tts[zh,ja]==1.8.0" pyopenjtalk-plus==0.4.1.post11 transformers==4.57.6 onnxruntime==1.22.0 pyinstaller==6.18.0
       - name: Package Piper
         run: python .github/scripts/piper/package.py ${{ matrix.platform }}
       - name: Verify packaged synthesis

@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 MODEL = "ur_PK-fasih-medium.onnx"
-VOICES = "https://huggingface.co/rhasspy/piper-voices/resolve/7d1912925c997866f80a3948d2122926c87a6058"
+VOICES = "https://huggingface.co/rhasspy/piper-voices/resolve/890beba2eedb4aa016bdea94cd4f8b0b47dfd359"
 FASIH = f"{VOICES}/ur/ur_PK/fasih/medium/{MODEL}"
 LEGACY = "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip"
 
@@ -22,7 +22,8 @@ def synthesize(executable, folder, model, text):
         cwd=folder,
         input=text.encode("utf-8"),
         capture_output=True,
-        timeout=300,  # First pinyin synthesis downloads the G2PW model.
+        timeout=90,
+        env={**os.environ, "HF_HUB_OFFLINE": "1", "HF_HOME": str(folder / "empty-hf-cache")},
     )
 
 
@@ -42,6 +43,16 @@ def verify_audio(executable, folder, model, text):
 def main():
     archive = Path(sys.argv[1]).resolve()
     print(f"{archive.name}: {archive.stat().st_size:,} bytes", flush=True)
+    # Both languages must work without a first-run download or pre-existing cache.
+    with zipfile.ZipFile(archive) as package:
+        for resource in (
+            "pyopenjtalk/dictionary/sys.dic", "sudachidict_core/resources/system.dic",
+            "piper/g2pW/g2pw.onnx", "piper/bert-base-chinese/vocab.txt",
+            "piper/bert-base-chinese/tokenizer_config.json",
+        ):
+            if not any(f.filename.endswith("/" + resource) and f.file_size for f in package.infolist()):
+                raise RuntimeError(f"Missing bundled pronunciation resource: {resource}")
+
     install = Path("smoke test é").resolve()
     folder = install / "piper"
     folder.mkdir(parents=True)
@@ -76,6 +87,14 @@ def main():
     for suffix in ("", ".json"):
         urllib.request.urlretrieve(f"{VOICES}/en/en_US/lessac/medium/{english}{suffix}", folder / (english + suffix))
     verify_audio(executable, folder, english, "This is a test.")
+
+    japanese = "ja_JP-kokoro-medium.onnx"
+    for suffix in ("", ".json"):
+        urllib.request.urlretrieve(f"{VOICES}/ja/ja_JP/kokoro/medium/{japanese}{suffix}", folder / (japanese + suffix))
+    japanese_config = (folder / (japanese + ".json")).read_text(encoding="utf-8")
+    assert json.loads(japanese_config)["phoneme_type"] == "japanese"
+    # Standalone 風 triggers OpenJTalk's Sudachi reading correction.
+    verify_audio(executable, folder, japanese, "今日は東京で強い風が吹いています。")
 
     chinese = "zh_CN-chaowen-medium.onnx"
     for suffix in ("", ".json"):
