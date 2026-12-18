@@ -17,13 +17,19 @@ LEGACY = "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_
 
 
 def synthesize(executable, folder, model, text):
+    # Piper uses urllib directly for G2PW, outside Hugging Face's offline mode.
+    # Only restrict the child process so the test can still fetch its voice fixtures.
+    env = {**os.environ, "HF_HUB_OFFLINE": "1", "HF_HOME": str(folder / "empty-hf-cache")}
+    for key in ("http_proxy", "https_proxy", "no_proxy"):
+        value = "" if key == "no_proxy" else "http://127.0.0.1:1"
+        env[key] = env[key.upper()] = value
     return subprocess.run(
         [str(executable), "-m", model, "-c", model + ".json", "-f", str(folder / "test output.wav")],
         cwd=folder,
         input=text.encode("utf-8"),
         capture_output=True,
         timeout=90,
-        env={**os.environ, "HF_HUB_OFFLINE": "1", "HF_HOME": str(folder / "empty-hf-cache")},
+        env=env,
     )
 
 
@@ -40,19 +46,25 @@ def verify_audio(executable, folder, model, text):
     output.unlink()
 
 
-def main():
-    archive = Path(sys.argv[1]).resolve()
-    print(f"{archive.name}: {archive.stat().st_size:,} bytes", flush=True)
+def verify_resources(archive):
     # Both languages must work without a first-run download or pre-existing cache.
     with zipfile.ZipFile(archive) as package:
         for resource in (
             "pyopenjtalk/dictionary/sys.dic", "sudachidict_core/resources/system.dic",
-            "piper/g2pW/g2pw.onnx", "piper/bert-base-chinese/vocab.txt",
+            "piper/g2pW/g2pw.onnx", "piper/g2pW/config.py",
+            "piper/g2pW/MONOPHONIC_CHARS.txt", "piper/g2pW/POLYPHONIC_CHARS.txt",
+            "piper/bert-base-chinese/vocab.txt",
             "piper/bert-base-chinese/tokenizer_config.json",
         ):
-            if not any(f.filename.endswith("/" + resource) and f.file_size for f in package.infolist()):
+            path = "piper/engine-1.8.0/_internal/" + resource
+            if path not in package.namelist() or not package.getinfo(path).file_size:
                 raise RuntimeError(f"Missing bundled pronunciation resource: {resource}")
 
+
+def main():
+    archive = Path(sys.argv[1]).resolve()
+    print(f"{archive.name}: {archive.stat().st_size:,} bytes", flush=True)
+    verify_resources(archive)
     install = Path("smoke test é").resolve()
     folder = install / "piper"
     folder.mkdir(parents=True)
