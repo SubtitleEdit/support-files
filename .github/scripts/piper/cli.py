@@ -1,4 +1,5 @@
 import argparse
+import multiprocessing
 import os
 import sys
 import wave
@@ -19,11 +20,16 @@ def main():
     # eSpeak's Windows C file APIs cannot open UTF-8 absolute paths. Set its working
     # directory via Python's Unicode-aware API and give eSpeak an ASCII relative path.
     os.chdir(ESPEAK_DATA_DIR.parent)
-    voice = PiperVoice.load(model, config_path=config, espeak_data_dir=Path(ESPEAK_DATA_DIR.name))
+    # G2PW and its tokenizer are bundled beside the eSpeak data.
+    voice = PiperVoice.load(
+        model, config_path=config, espeak_data_dir=Path(ESPEAK_DATA_DIR.name),
+        download_dir=ESPEAK_DATA_DIR.parent,
+    )
     sys.stdin.reconfigure(encoding="utf-8")
     with wave.open(str(output), "wb") as wav:
         voice.synthesize_wav(sys.stdin.read(), wav)
 
 
 if __name__ == "__main__":
+    multiprocessing.freeze_support()
     main()
