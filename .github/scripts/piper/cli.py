@@ -10,7 +10,7 @@ from piper.phonemize_espeak import ESPEAK_DATA_DIR
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Piper 1.8.0 for Subtitle Edit")
+    parser = argparse.ArgumentParser(description="Piper 1.9.2 for Subtitle Edit")
     parser.add_argument("-m", "--model", required=True, type=Path)
     parser.add_argument("-c", "--config", required=True, type=Path)
     parser.add_argument("-f", "--output_file", required=True, type=Path)

@@ -38,7 +38,7 @@ def main():
     windows = platform.system() == "Windows"
     executable_name = "piper.exe" if windows else "piper"
     root = Path("piper-package")
-    executable_dir = root / "piper" / "engine-1.8.0"
+    executable_dir = root / "piper" / "engine-1.9.2"
     subprocess.run(
         [
             sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir",
@@ -60,7 +60,7 @@ def main():
     if not (executable_dir / executable_name).is_file():
         raise RuntimeError("Packaged Piper executable is missing")
     bundle_chinese_resources(executable_dir / "_internal" / "piper")
-    shutil.make_archive(f"piper-1.8.0-{platform_name}", "zip", root)
+    shutil.make_archive(f"piper-1.9.2-{platform_name}", "zip", root)
 
 
 if __name__ == "__main__":

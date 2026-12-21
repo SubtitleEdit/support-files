@@ -1,4 +1,4 @@
-name: Build Piper 1.8.0
+name: Build Piper 1.9.2
 
 on:
   workflow_dispatch:
@@ -26,18 +26,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: .github
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /.github/
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           architecture: ${{ matrix.arch }}
       - name: Install build dependencies
-        run: python -m pip install "piper-tts[zh,ja]==1.8.0" pyopenjtalk-plus==0.4.1.post11 transformers==4.57.6 onnxruntime==1.22.0 pyinstaller==6.18.0
+        run: python -m pip install "piper-tts[zh,ja]==1.9.2" pyopenjtalk-plus==0.4.1.post11 transformers==4.57.6 onnxruntime==1.22.0 pyinstaller==6.18.0
       - name: Package Piper
         run: python .github/scripts/piper/package.py ${{ matrix.platform }}
       - name: Verify packaged synthesis
-        run: python .github/scripts/piper/smoke.py piper-1.8.0-${{ matrix.platform }}.zip
+        run: python .github/scripts/piper/smoke.py piper-1.9.2-${{ matrix.platform }}.zip
       - name: Check out Subtitle Edit for the Windows upgrade test
         if: runner.os == 'Windows'
         uses: actions/checkout@v4
@@ -54,9 +55,44 @@ jobs:
         if: runner.os == 'Windows'
         env:
           SE_PIPER_UPGRADE_TEST_FIXTURES: ${{ github.workspace }}
-        run: dotnet test subtitleedit/tests/UI/UITests.csproj --filter FullyQualifiedName~PiperPackagedUpgradeTests --logger "console;verbosity=normal"
+        shell: bash
+        run: |
+          sed -i 's/1\.8\.0/1.9.2/g' subtitleedit/src/ui/Logic/Download/TtsDownloadService.cs subtitleedit/tests/UI/Features/Video/TextToSpeech/DownloadTts/PiperPackagedUpgradeTests.cs
+          dotnet test subtitleedit/tests/UI/UITests.csproj --filter FullyQualifiedName~PiperPackagedUpgradeTests --logger "console;verbosity=normal"
       - uses: actions/upload-artifact@v4
         with:
-          name: piper-1.8.0-${{ matrix.platform }}
-          path: piper-1.8.0-${{ matrix.platform }}.zip
+          name: piper-1.9.2-${{ matrix.platform }}
+          path: piper-1.9.2-${{ matrix.platform }}.zip
           if-no-files-found: error
+
+  release:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /.github/
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: piper-1.9.2-*
+          merge-multiple: true
+          path: dist
+      - name: Publish tested builds with corresponding sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git archive --format=zip -o dist/subtitleedit-piper-1.9.2-packaging-source.zip HEAD .github/scripts/piper .github/workflows/build-piper.yml
+          cd dist
+          for platform in win-x64 osx-x64 osx-arm64 linux-x64 linux-arm64; do
+            unzip -tq "piper-1.9.2-$platform.zip"
+          done
+          curl -fsSL --retry 3 https://github.com/OHF-Voice/piper1-gpl/archive/refs/tags/v1.9.2.tar.gz -o piper1-gpl-1.9.2-source.tar.gz
+          curl -fsSL --retry 3 https://github.com/espeak-ng/espeak-ng/archive/724808c5a83f9ef95fdd0db886ba7ba537ff224a.tar.gz -o espeak-ng-piper-1.9.2-source.tar.gz
+          sha256sum *.zip *.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+          gh release create piper-1.9.2 --target "$GITHUB_SHA" --latest=false --title 'Piper 1.9.2 for Subtitle Edit' --notes "Piper 1.9.2 (GPL-3.0-or-later) with bundled Japanese and Chinese pronunciation resources. Includes packaging, Piper and eSpeak NG sources. All five packages passed synthesis tests for Urdu, English, Japanese and Chinese. Windows upgrade tested with existing voices. https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" *.zip *.tar.gz SHA256SUMS
