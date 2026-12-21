@@ -1,0 +1,40 @@
+name: Test libmpv 20261210
+on:
+  push:
+    branches: [codex/runtime-updates-20261221]
+    paths: [.github/workflows/test-libmpv.yml]
+permissions:
+  contents: read
+jobs:
+  load:
+    strategy:
+      matrix:
+        include:
+          - runner: windows-2022
+            zip: libmpv2-win64.zip
+            digest: 7e4c8bf23610652bcd496a94e4c6422c9b9a6e548c2e9883f508c17b71d28570
+          - runner: windows-11-arm
+            zip: libmpv2-win-arm64.zip
+            digest: 33791dfb291637cb35e3deb4cae75ca16a230ffafeb723da78e364fcc3ea1437
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Load and initialize libmpv
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://github.com/SubtitleEdit/support-files/releases/download/libmpv-2026-12-10/${{ matrix.zip }}" -OutFile mpv.zip
+          if ((Get-FileHash mpv.zip).Hash -ne '${{ matrix.digest }}') { throw "Invalid hash" }
+          Expand-Archive mpv.zip mpv
+          $env:PATH = "$PWD\mpv;$env:SystemRoot\System32;$env:SystemRoot"
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class Mpv {
+            [DllImport("libmpv-2.dll")] public static extern IntPtr mpv_create();
+            [DllImport("libmpv-2.dll")] public static extern int mpv_initialize(IntPtr handle);
+            [DllImport("libmpv-2.dll")] public static extern void mpv_terminate_destroy(IntPtr handle);
+          }
+          '@
+          $handle = [Mpv]::mpv_create()
+          if ($handle -eq [IntPtr]::Zero) { throw "create failed" }
+          if ([Mpv]::mpv_initialize($handle) -lt 0) { throw "init failed" }
+          [Mpv]::mpv_terminate_destroy($handle)
