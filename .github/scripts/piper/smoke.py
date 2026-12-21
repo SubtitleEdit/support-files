@@ -50,11 +50,12 @@ def verify_resources(archive):
     # Both languages must work without a first-run download or pre-existing cache.
     with zipfile.ZipFile(archive) as package:
         for resource in (
+            "piper_tts/espeak-ng-data/phontab",
             "pyopenjtalk/dictionary/sys.dic", "sudachidict_core/resources/system.dic",
-            "piper/g2pW/g2pw.onnx", "piper/g2pW/config.py",
-            "piper/g2pW/MONOPHONIC_CHARS.txt", "piper/g2pW/POLYPHONIC_CHARS.txt",
-            "piper/bert-base-chinese/vocab.txt",
-            "piper/bert-base-chinese/tokenizer_config.json",
+            "piper_tts/g2pW/g2pw.onnx", "piper_tts/g2pW/config.py",
+            "piper_tts/g2pW/MONOPHONIC_CHARS.txt", "piper_tts/g2pW/POLYPHONIC_CHARS.txt",
+            "piper_tts/bert-base-chinese/vocab.txt",
+            "piper_tts/bert-base-chinese/tokenizer_config.json",
         ):
             path = "piper/engine-1.9.2/_internal/" + resource
             if path not in package.namelist() or not package.getinfo(path).file_size:

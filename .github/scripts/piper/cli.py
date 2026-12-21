@@ -5,8 +5,8 @@ import sys
 import wave
 from pathlib import Path
 
-from piper import PiperVoice
-from piper.phonemize_espeak import ESPEAK_DATA_DIR
+from piper_tts import PiperVoice
+from piper_tts.phonemize_espeak import ESPEAK_DATA_DIR
 
 
 def main():

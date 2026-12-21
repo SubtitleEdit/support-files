@@ -42,7 +42,7 @@ def main():
     subprocess.run(
         [
             sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir",
-            "--name", "piper", "--collect-all", "piper",
+            "--name", "piper", "--collect-all", "piper_tts",
             # Piper locates g2pw via find_spec and loads the lookup tables at runtime.
             "--hidden-import", "g2pw", "--collect-data", "g2pw",
             "--collect-data", "unicode_rbnf",
@@ -59,7 +59,7 @@ def main():
     shutil.copytree("dist/piper", executable_dir)
     if not (executable_dir / executable_name).is_file():
         raise RuntimeError("Packaged Piper executable is missing")
-    bundle_chinese_resources(executable_dir / "_internal" / "piper")
+    bundle_chinese_resources(executable_dir / "_internal" / "piper_tts")
     shutil.make_archive(f"piper-1.9.2-{platform_name}", "zip", root)
 
 
