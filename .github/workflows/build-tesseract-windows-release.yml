@@ -36,19 +36,19 @@ on:
       tesseract_ref:
         description: 'tesseract-ocr/tesseract git ref to build (a release tag)'
         required: true
-        default: '5.5.5'
+        default: '5.5.6'
       release_tag:
         description: 'Tag for the resulting support-files release'
         required: true
-        default: 'tesseract555'
+        default: 'tesseract556'
       zip_name:
         description: 'File name of the zip (SubtitleEdit pins this in TesseractDownloadService.WindowsUrl)'
         required: true
-        default: 'Tesseract555.zip'
+        default: 'Tesseract556.zip'
       previous_zip_url:
         description: 'Previous support-files zip to take tessdata/osd.traineddata from'
         required: true
-        default: 'https://github.com/SubtitleEdit/support-files/releases/download/tesseract554/Tesseract554.zip'
+        default: 'https://github.com/SubtitleEdit/support-files/releases/download/tesseract555/Tesseract555.zip'
       create_release:
         description: 'Publish the zip as a support-files release'
         type: boolean
@@ -59,10 +59,10 @@ on:
       - '.github/workflows/build-tesseract-windows-release.yml'
 
 env:
-  TESSERACT_REF: ${{ inputs.tesseract_ref || '5.5.5' }}
-  RELEASE_TAG: ${{ inputs.release_tag || 'tesseract555' }}
-  ZIP_NAME: ${{ inputs.zip_name || 'Tesseract555.zip' }}
-  PREVIOUS_ZIP_URL: ${{ inputs.previous_zip_url || 'https://github.com/SubtitleEdit/support-files/releases/download/tesseract554/Tesseract554.zip' }}
+  TESSERACT_REF: ${{ inputs.tesseract_ref || '5.5.6' }}
+  RELEASE_TAG: ${{ inputs.release_tag || 'tesseract556' }}
+  ZIP_NAME: ${{ inputs.zip_name || 'Tesseract556.zip' }}
+  PREVIOUS_ZIP_URL: ${{ inputs.previous_zip_url || 'https://github.com/SubtitleEdit/support-files/releases/download/tesseract555/Tesseract555.zip' }}
   # SHA-256 of tessdata/osd.traineddata inside the previous zip (unchanged since Tesseract553.zip).
   OSD_SHA256: '9cf5d576fcc47564f11265841e5ca839001e7e6f38ff7f7aacf46d15a96b00ff'
 
@@ -73,18 +73,13 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - name: Check out tesseract-ocr/tesseract
-        uses: actions/checkout@v4
-        with:
-          repository: tesseract-ocr/tesseract
-          ref: ${{ env.TESSERACT_REF }}
-          path: tesseract
-          # build.sh tags the checkout and reads VERSION.
-          fetch-depth: 0
-
-      - name: Build the installer with upstream's nsis/build.sh
-        working-directory: tesseract
-        run: nsis/build.sh x86_64
+      - name: Verify the upstream Windows installer
+        run: |
+          mkdir -p tesseract/bin/ndebug/x86_64-w64-mingw32/nsis
+          cd tesseract/bin/ndebug/x86_64-w64-mingw32/nsis
+          file=tesseract-ocr-w64-setup-5.5.6.20261219.exe
+          curl -fsSLO --retry 3 "https://github.com/tesseract-ocr/tesseract/releases/download/5.5.6/$file"
+          echo "094084a2c183be3b2d834ae5e15a942ebb85695ea164b1364e50d650c931d7e8  $file" | sha256sum -c -
 
       - name: Unpack the installer
         run: |
@@ -232,9 +227,7 @@ jobs:
           set -euo pipefail
           zip_sha=$(sha256sum "dist/$ZIP_NAME" | cut -d' ' -f1)
           cat > notes.md <<EOF
-          Tesseract ${TESSERACT_REF} (Windows x64), built by this repo's \`build-tesseract-windows-release.yml\` because upstream published no Windows installer for ${TESSERACT_REF}.
-
-          Built with upstream's own \`nsis/build.sh x86_64\` (the script behind upstream's "Cross build for Windows" workflow) from https://github.com/tesseract-ocr/tesseract/releases/tag/${TESSERACT_REF}, producing \`$(cat dist/installer.name)\`, then repacked the same way as \`tesseract553\`.
+          Tesseract 5.5.6 (Windows x64), repacked from the [official installer](https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.6). Installer SHA-256 $(cut -d' ' -f1 dist/installer.sha256).
 
           Contents: \`tesseract.exe\` + the DLLs in its PE import closure, \`tessdata/osd.traineddata\` (carried over from tesseract553), \`tessdata/configs/hocr\`. Runtime-only: the training tools and their pango/cairo/harfbuzz/ICU dependencies are excluded.
 
@@ -251,6 +244,7 @@ jobs:
           tag_name: ${{ env.RELEASE_TAG }}
           name: Tesseract ${{ env.TESSERACT_REF }} (Windows x64)
           body_path: notes.md
+          make_latest: false
           generate_release_notes: false
           fail_on_unmatched_files: true
           files: dist/${{ env.ZIP_NAME }}
