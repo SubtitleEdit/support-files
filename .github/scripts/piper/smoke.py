@@ -57,7 +57,7 @@ def verify_resources(archive):
             "piper_tts/bert-base-chinese/vocab.txt",
             "piper_tts/bert-base-chinese/tokenizer_config.json",
         ):
-            path = "piper/engine-1.9.2/_internal/" + resource
+            path = "piper/engine-1.9.3/_internal/" + resource
             if path not in package.namelist() or not package.getinfo(path).file_size:
                 raise RuntimeError(f"Missing bundled pronunciation resource: {resource}")
 
@@ -90,7 +90,7 @@ def main():
         print(f"Legacy Windows Piper failed as expected: {result.stderr!r}", flush=True)
 
     shutil.unpack_archive(archive, install)
-    executable = folder / "engine-1.9.2" / executable_name
+    executable = folder / "engine-1.9.3" / executable_name
     if not windows:
         executable.chmod(0o755)
     assert hashlib.sha256((folder / MODEL).read_bytes()).hexdigest() == model_digest
