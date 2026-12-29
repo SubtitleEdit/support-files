@@ -1,98 +1,45 @@
-name: Build Piper 1.9.3
+name: Stage Piper 1.9.3 release assets
 
-on:
-  workflow_dispatch:
-    inputs:
-      subtitle_edit_ref:
-        description: Subtitle Edit ref for the Windows upgrade integration test
-        required: true
-        default: main
+on: workflow_dispatch
 
 permissions:
-  contents: read
+  actions: read
+  contents: write
 
 jobs:
-  package:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { runner: windows-2022, platform: win-x64, arch: x64 }
-          - { runner: macos-15-intel, platform: osx-x64, arch: x64 }
-          - { runner: macos-15, platform: osx-arm64, arch: arm64 }
-          - { runner: ubuntu-22.04, platform: linux-x64, arch: x64 }
-          - { runner: ubuntu-22.04-arm, platform: linux-arm64, arch: arm64 }
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /.github/
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          architecture: ${{ matrix.arch }}
-      - name: Install build dependencies
-        run: python -m pip install "piper-tts[zh,ja]==1.9.3" pyopenjtalk-plus==0.4.1.post11 transformers==4.57.6 onnxruntime==1.22.0 pyinstaller==6.18.0
-      - name: Package Piper
-        run: python .github/scripts/piper/package.py ${{ matrix.platform }}
-      - name: Verify packaged synthesis
-        run: python .github/scripts/piper/smoke.py piper-1.9.3-${{ matrix.platform }}.zip
-      - name: Check out Subtitle Edit for the Windows upgrade test
-        if: runner.os == 'Windows'
-        uses: actions/checkout@v4
-        with:
-          repository: SubtitleEdit/subtitleedit
-          ref: ${{ inputs.subtitle_edit_ref }}
-          path: subtitleedit
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        if: runner.os == 'Windows'
-        with:
-          dotnet-version: '10.0.x'
-      - name: Verify Subtitle Edit's upgrade and synthesis on Windows
-        if: runner.os == 'Windows'
-        env:
-          SE_PIPER_UPGRADE_TEST_FIXTURES: ${{ github.workspace }}
-        shell: bash
-        run: |
-          sed -i 's/PiperVersion = "1.9.2"/PiperVersion = "1.9.3"/' subtitleedit/src/ui/Logic/Download/TtsDownloadService.cs
-          dotnet test subtitleedit/tests/UI/UITests.csproj --filter FullyQualifiedName~PiperPackagedUpgradeTests --logger "console;verbosity=normal"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: piper-1.9.3-${{ matrix.platform }}
-          path: piper-1.9.3-${{ matrix.platform }}.zip
-          if-no-files-found: error
-
-  release:
-    needs: package
+  stage:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ccb6999de13c6b372b3c2c8f3f256a6fbdee8b86
           sparse-checkout-cone-mode: false
           sparse-checkout: /.github/
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
+          github-token: ${{ github.token }}
+          run-id: 52547025283
           pattern: piper-1.9.3-*
           merge-multiple: true
           path: dist
-      - name: Publish tested builds with corresponding sources
+      - name: Check tested packages and stage them for review
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          test "$(gh release view piper-1.9.3 --json isDraft --jq .isDraft)" = true
           git archive --format=zip -o dist/subtitleedit-piper-1.9.3-packaging-source.zip HEAD .github/scripts/piper .github/workflows/build-piper.yml
           cd dist
-          for platform in win-x64 osx-x64 osx-arm64 linux-x64 linux-arm64; do
+          for platform in win-x64 osx-x64 linux-x64 linux-arm64; do
             unzip -tq "piper-1.9.3-$platform.zip"
           done
           curl -fsSL --retry 3 https://github.com/OHF-Voice/piper1-gpl/archive/refs/tags/v1.9.3.tar.gz -o piper1-gpl-1.9.3-source.tar.gz
           curl -fsSL --retry 3 https://github.com/espeak-ng/espeak-ng/archive/724808c5a83f9ef95fdd0db886ba7ba537ff224a.tar.gz -o espeak-ng-piper-1.9.3-source.tar.gz
+          gh release upload piper-1.9.3 *.zip *.tar.gz
+          gh release download piper-1.9.3 --pattern piper-1.9.3-osx-arm64.zip
+          echo 'b3b71fdabc4972f7eca9d515d3fe71714980390ab4cee76e294fb0f1e6c0e7b4  piper-1.9.3-osx-arm64.zip' | sha256sum --check
+          unzip -tq piper-1.9.3-osx-arm64.zip
           sha256sum *.zip *.tar.gz > SHA256SUMS
           cat SHA256SUMS
-          gh release create piper-1.9.3 --target "$GITHUB_SHA" --latest=false --title 'Piper 1.9.3 for Subtitle Edit' --notes "Piper 1.9.3 (GPL-3.0-or-later) with bundled Japanese and Chinese pronunciation resources. Includes packaging, Piper and eSpeak NG sources. All five packages passed synthesis tests for Urdu, English, Japanese and Chinese. Windows upgrade tested with existing voices. https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" *.zip *.tar.gz SHA256SUMS
+          gh release upload piper-1.9.3 SHA256SUMS
